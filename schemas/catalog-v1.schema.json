@@ -30,7 +30,6 @@
         "id",
         "version",
         "name",
-        "description",
         "minAppVersion",
         "archive",
         "preview",

@@ -259,7 +259,7 @@ function validateCatalog(catalogPath) {
     if (!VERSION_PATTERN.test(entry.version || "")) throw new Error(`invalid version for ${entry.id}`);
     if (!VERSION_PATTERN.test(entry.minAppVersion || "")) throw new Error(`invalid minAppVersion for ${entry.id}`);
     validateLocalizedText(entry.name, `${entry.id}.name`);
-    validateLocalizedText(entry.description, `${entry.id}.description`);
+    if (entry.description !== undefined) validateLocalizedText(entry.description, `${entry.id}.description`);
     if (!isPlainObject(entry.archive)) throw new Error(`${entry.id}.archive must be an object`);
     assertOnlyKeys(entry.archive, new Set(["url", "bytes", "unpackedBytes", "sha256"]), `${entry.id}.archive`);
     const archiveUrl = parseHttpsUrl(entry.archive.url, `${entry.id}.archive.url`);
@@ -831,7 +831,10 @@ function compareManifestToCatalog(manifest, entry) {
   if (manifest.version !== entry.version) throw new Error(`${entry.id} manifest version differs from catalog`);
   if (manifest.minAppVersion !== entry.minAppVersion) throw new Error(`${entry.id} minAppVersion differs from catalog`);
   if (JSON.stringify(manifest.name) !== JSON.stringify(entry.name)) throw new Error(`${entry.id} name differs from catalog`);
-  if (JSON.stringify(manifest.description) !== JSON.stringify(entry.description)) throw new Error(`${entry.id} description differs from catalog`);
+  // The catalog description is optional card copy: it may be omitted, but it must never disagree with the published manifest.
+  if (entry.description !== undefined && JSON.stringify(manifest.description) !== JSON.stringify(entry.description)) {
+    throw new Error(`${entry.id} description differs from catalog`);
+  }
   if (manifest.license.spdx !== entry.license.spdx) throw new Error(`${entry.id} license differs from catalog`);
   if (JSON.stringify(manifest.license.notice) !== JSON.stringify(entry.license.notice)) {
     throw new Error(`${entry.id} license notice differs from catalog`);

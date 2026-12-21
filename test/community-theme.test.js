@@ -96,6 +96,50 @@ test("manifest and catalog cannot disagree on author or community category", () 
   }
 });
 
+test("published schema and semantic validator accept a catalog entry without a description", (t) => {
+  const dir = temporary(t);
+  fs.mkdirSync(path.join(dir, "schemas"));
+  fs.copyFileSync(path.join(ROOT, "schemas/catalog-v1.schema.json"), path.join(dir, "schemas/catalog-v1.schema.json"));
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, "catalog-v1.json")));
+  const good = doc.themes.find((theme) => theme.description !== undefined);
+  const filename = path.join(dir, "catalog-v1.json");
+  const check = (entry) => {
+    fs.writeFileSync(filename, JSON.stringify({ ...doc, themes: [entry] }));
+    return validateCatalog(filename);
+  };
+  const withoutDescription = { ...good };
+  delete withoutDescription.description;
+  assert.equal(check(withoutDescription).themes[0].id, good.id);
+});
+
+test("catalog description with an invalid shape is still rejected", (t) => {
+  const dir = temporary(t);
+  fs.mkdirSync(path.join(dir, "schemas"));
+  fs.copyFileSync(path.join(ROOT, "schemas/catalog-v1.schema.json"), path.join(dir, "schemas/catalog-v1.schema.json"));
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, "catalog-v1.json")));
+  const good = doc.themes.find((theme) => theme.description !== undefined);
+  const filename = path.join(dir, "catalog-v1.json");
+  const check = (entry) => {
+    fs.writeFileSync(filename, JSON.stringify({ ...doc, themes: [entry] }));
+    return validateCatalog(filename);
+  };
+  for (const description of [42, {}, [], "", null, { en: "" }]) {
+    assert.throws(() => check({ ...good, description }), /description/);
+  }
+});
+
+test("compareManifestToCatalog skips an omitted catalog description but rejects a mismatching one", () => {
+  const m = manifest();
+  const omitted = { ...m };
+  delete omitted.description;
+  assert.doesNotThrow(() => compareManifestToCatalog(m, omitted));
+  assert.doesNotThrow(() => compareManifestToCatalog(m, { ...m, description: undefined }));
+  assert.doesNotThrow(() => compareManifestToCatalog(m, m));
+  for (const description of [{ en: "Another theme" }, { ...m.description, zh: "另一个主题" }, { zh: "另一个主题" }]) {
+    assert.throws(() => compareManifestToCatalog(m, { ...m, description }), /description differs from catalog/);
+  }
+});
+
 test("builds from an arbitrary folder, accepts JPEG references, and verifies every pinned source file", async (t) => {
   const dir = temporary(t);
   const sourceDir = path.join(dir, "checkout-name-differs-from-theme-id");
